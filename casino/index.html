@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Duck Casino Royal</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Carter+One&family=Montserrat:wght@700;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --wood-dark: #3e2723;
+            --wood-light: #5d4037;
+            --gold-main: #ffd700;
+            --gold-dark: #b8860b;
+            --red-rich: #8b0000;
+            --black-rich: #0a0a0a;
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+        body {
+            margin: 0; padding: 0;
+            width: 100vw; height: 100vh;
+            overflow: hidden;
+            font-family: 'Montserrat', sans-serif;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            color: white;
+            user-select: none;
+            background-color: #000;
+        }
+
+        /* --- ФОН --- */
+        body::before {
+            content: ''; position: absolute; top: -10%; left: -10%; width: 120%; height: 120%;
+            z-index: 0;
+            background-image: url('background.jpg');
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            filter: blur(15px) brightness(0.6); 
+        }
+
+        body::after {
+            content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 1;
+            /* Темно-червоний градієнт */
+            background: radial-gradient(circle, rgba(139, 0, 0, 0.4) 0%, rgba(0, 0, 0, 0.95) 90%);
+            pointer-events: none;
+        }
+
+        #moneyCanvas {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 2; pointer-events: none; opacity: 0.5;
+        }
+
+        /* --- UI ШАРИ --- */
+        .ui-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 20; pointer-events: none; display: flex; flex-direction: column; align-items: center; }
+        .decor-layer { position: absolute; width: 100%; height: 100%; z-index: 10; pointer-events: none; }
+        .game-layer { position: relative; z-index: 15; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; height: 100%; }
+
+        /* --- ЛОГОТИП --- */
+        .header-logo {
+            margin-top: 1vh; width: 70%; max-width: 280px;
+            filter: drop-shadow(0 10px 20px rgba(0,0,0,1));
+        }
+
+        .dog-img { position: absolute; bottom: 0; filter: drop-shadow(0 0 20px rgba(0,0,0,1)); }
+        .dog-left { left: -20px; width: 35vw; max-width: 150px; bottom: -10px; }
+        .dog-right { right: -20px; width: 40vw; max-width: 170px; bottom: -5px; }
+
+        /* --- КОЛЕСО --- */
+        .wheel-container {
+            position: relative; width: 310px; height: 310px;
+            border-radius: 50%;
+            box-shadow: 0 40px 80px rgba(0,0,0,1);
+            background: conic-gradient(from 0deg, #3e2723, #5d4037, #3e2723, #5d4037);
+            padding: 12px; border: 3px solid var(--gold-dark);
+            margin-bottom: 20px; margin-top: 10px; 
+        }
+
+        .wheel-container::before {
+            content: ''; position: absolute; top: 5px; left: 5px; right: 5px; bottom: 5px;
+            border-radius: 50%; border: 3px solid var(--gold-main);
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.9); z-index: 1; pointer-events: none;
+        }
+
+        canvas#wheelCanvas { width: 100%; height: 100%; border-radius: 50%; position: relative; z-index: 2; transform: rotate(-90deg); }
+
+        .pointer {
+            position: absolute; top: 50%; right: -25px; transform: translateY(-50%);
+            width: 50px; height: 50px; z-index: 20;
+            filter: drop-shadow(0 5px 10px rgba(0,0,0,0.9));
+        }
+        .pointer::after {
+            content: ''; position: absolute; top: 15px; left: 0; width: 0; height: 0;
+            border-top: 10px solid transparent; border-bottom: 10px solid transparent;
+            border-right: 30px solid var(--gold-main);
+        }
+
+        /* Кнопка SPIN */
+        .spin-btn-wrapper {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            z-index: 30; width: 85px; height: 85px; border-radius: 50%; padding: 4px;
+            background: linear-gradient(135deg, var(--gold-main), var(--gold-dark));
+            box-shadow: 0 10px 30px rgba(0,0,0,1); cursor: pointer;
+            transition: transform 0.1s; pointer-events: auto;
+        }
+        .spin-btn-wrapper:active { transform: translate(-50%, -50%) scale(0.95); }
+
+        .spin-btn-inner {
+            width: 100%; height: 100%; border-radius: 50%;
+            background: radial-gradient(circle at 30% 30%, #b71c1c, #4a0000);
+            border: 2px solid var(--gold-main);
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+        }
+        .spin-text { font-family: 'Carter One', cursive; font-size: 19px; color: white; text-shadow: 0 2px 2px #000; line-height: 1; }
+        .spin-cost { font-size: 11px; color: var(--gold-main); font-weight: 800; margin-top: 2px; }
+
+        /* --- БАЛАНС --- */
+        .balance-board {
+            background: rgba(10, 10, 10, 0.85);
+            border: 2px solid var(--gold-dark);
+            box-shadow: 0 0 30px rgba(139, 0, 0, 0.2);
+            padding: 10px 40px;
+            border-radius: 30px;
+            display: flex; flex-direction: column; align-items: center;
+            backdrop-filter: blur(10px);
+            z-index: 30;
+        }
+
+        .balance-label { font-size: 11px; color: var(--gold-main); text-transform: uppercase; letter-spacing: 2px; margin-bottom: 3px; }
+        .balance-value { font-family: 'Montserrat', sans-serif; font-weight: 800; font-size: 24px; color: #fff; text-shadow: 0 2px 4px #000; }
+
+        /* --- МОДАЛКА --- */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.95); z-index: 100;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            opacity: 0; pointer-events: none; transition: opacity 0.3s ease;
+        }
+        .modal-overlay.visible { opacity: 1; pointer-events: auto; }
+
+        .win-card {
+            width: 85%; max-width: 320px;
+            background: #111;
+            border: 3px solid var(--gold-main); border-radius: 20px; padding: 30px 20px;
+            text-align: center; box-shadow: 0 0 60px rgba(184, 134, 11, 0.3);
+            transform: scale(0.9); transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .modal-overlay.visible .win-card { transform: scale(1); }
+
+        .win-title {
+            font-family: 'Montserrat', sans-serif; font-size: 34px; font-weight: 900;
+            color: var(--gold-main); margin-bottom: 10px; text-transform: uppercase;
+        }
+        .win-amount-box { margin: 20px auto; display: flex; align-items: center; justify-content: center; gap: 10px; }
+        .win-val { font-family: 'Montserrat', sans-serif; font-weight: 800; font-size: 32px; color: white; }
+        .win-img { width: 50px; height: 50px; object-fit: contain; }
+
+        /* Кнопка COLLECT (Вона тепер єдина) */
+        .collect-btn {
+            background: linear-gradient(to bottom, #ffd700, #b8860b); border: none; width: 100%; padding: 16px;
+            border-radius: 10px; font-family: 'Montserrat', sans-serif; font-weight: 900; font-size: 16px;
+            color: #1a0000; text-transform: uppercase; cursor: pointer; letter-spacing: 1px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.5);
+            margin-bottom: 10px;
+        }
+        .collect-btn:active { transform: scale(0.98); }
+
+    </style>
+</head>
+<body>
+
+    <canvas id="moneyCanvas"></canvas>
+
+    <div class="ui-layer">
+        <img src="header.png" alt="Logo" class="header-logo">
+    </div>
+
+    <div class="decor-layer">
+        <img src="dog_left.png" class="dog-img dog-left" alt="Dog">
+        <img src="dogs_right.png" class="dog-img dog-right" alt="Dogs">
+    </div>
+
+    <div class="game-layer">
+        <div class="wheel-container">
+            <canvas id="wheelCanvas" width="600" height="600"></canvas>
+            <div class="pointer"></div>
+            <div class="spin-btn-wrapper" id="spinBtn">
+                <div class="spin-btn-inner">
+                    <span class="spin-text">SPIN</span>
+                    <span class="spin-cost">20 ₴</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="balance-board">
+            <span class="balance-label">Balance</span>
+            <span class="balance-value" id="balanceText">Loading...</span>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="winModal">
+        <div class="win-card">
+            <div class="win-title">YOU WON</div>
+            <div class="win-amount-box" id="winContent"></div>
+            <button class="collect-btn" id="collectBtn">COLLECT</button>
+        </div>
+    </div>
+
+    <script>
+        const tg = window.Telegram.WebApp;
+        tg.expand();
+        tg.setHeaderColor('#000000');
+        tg.enableClosingConfirmation();
+
+        const SPIN_COST = 20;
+        const COLORS = { black: '#1a1a1a', red: '#8b0000', gold: '#ffd700', white: '#ffffff' };
+        
+        const SECTORS = [
+            { id: 0, label: "10 ₴",    type: 'uah',   val: 10, real_cost: 10, bg: COLORS.black, txt: COLORS.white },
+            { id: 1, label: "13",      type: 'stars', val: 13, real_cost: 10, bg: COLORS.red,   txt: COLORS.white },
+            { id: 2, label: "21",      type: 'stars', val: 21, real_cost: 15, bg: COLORS.black, txt: COLORS.white }, 
+            { id: 3, label: "20 ₴",    type: 'uah',   val: 20, real_cost: 20, bg: COLORS.red,   txt: COLORS.white },
+            { id: 4, label: "100 ₴",   type: 'uah',   val: 100, real_cost: 100, bg: COLORS.black, txt: COLORS.white },
+            { id: 5, label: "Prem 3 Month", type: 'prem', val: 1, real_cost: 0, bg: COLORS.gold,  txt: '#000' }
+        ];
+
+        // --- МЕНЕДЖЕР СЕСІЇ (АНТИ-ЧІТ) ---
+        class SessionManager {
+            constructor(startBalance) {
+                this.startBalance = startBalance;
+                this.savedDiff = parseInt(localStorage.getItem('duck_session_diff') || 0);
+            }
+
+            getCurrentBalance() {
+                return this.startBalance + this.savedDiff;
+            }
+
+            updateDiff(amount) {
+                this.savedDiff += amount;
+                localStorage.setItem('duck_session_diff', this.savedDiff);
+            }
+
+            clear() {
+                localStorage.removeItem('duck_session_diff');
+            }
+
+            getDiff() {
+                return this.savedDiff;
+            }
+        }
+
+        class MoneyRain {
+            constructor() {
+                this.canvas = document.getElementById('moneyCanvas');
+                this.ctx = this.canvas.getContext('2d');
+                this.bills = [];
+                this.resize();
+                window.addEventListener('resize', () => this.resize());
+                this.initBills();
+                this.animate();
+            }
+            resize() { this.canvas.width = window.innerWidth; this.canvas.height = window.innerHeight; }
+            initBills() {
+                for(let i=0; i<25; i++) {
+                    this.bills.push({
+                        x: Math.random() * this.canvas.width,
+                        y: Math.random() * this.canvas.height - this.canvas.height,
+                        speed: Math.random() * 1.5 + 0.5,
+                        angle: Math.random() * 360,
+                        spin: (Math.random() - 0.5) * 0.02
+                    });
+                }
+            }
+            animate() {
+                this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                this.ctx.fillStyle = 'rgba(133, 187, 101, 0.3)';
+                this.bills.forEach(b => {
+                    b.y += b.speed;
+                    b.angle += b.spin;
+                    if(b.y > this.canvas.height) b.y = -50;
+                    this.ctx.save();
+                    this.ctx.translate(b.x, b.y);
+                    this.ctx.rotate(b.angle);
+                    this.ctx.fillRect(-15, -8, 30, 16);
+                    this.ctx.restore();
+                });
+                requestAnimationFrame(() => this.animate());
+            }
+        }
+
+        class Game {
+            constructor() {
+                this.canvas = document.getElementById('wheelCanvas');
+                this.ctx = this.canvas.getContext('2d');
+                this.size = this.canvas.width;
+                this.center = this.size / 2;
+                this.radius = this.size / 2 - 10;
+                this.isSpinning = false;
+                this.currentAngle = 0;
+                
+                const params = new URLSearchParams(window.location.search);
+                const botBalance = parseInt(params.get('bal')) || 0;
+                
+                // Ініціалізація Анти-Чіт Системи
+                this.session = new SessionManager(botBalance);
+                this.currentBalance = this.session.getCurrentBalance();
+                
+                this.images = { star: new Image(), crown: new Image() };
+                this.images.star.src = 'star_yellow.png';
+                this.images.crown.src = 'star_premium.png';
+
+                this.initHouseBank();
+                this.init();
+                new MoneyRain();
+            }
+
+            initHouseBank() {
+                this.houseProfit = parseInt(localStorage.getItem('duck_house_profit') || 0);
+                this.jackpotGiven = localStorage.getItem('duck_jackpot_given') === 'true';
+            }
+
+            updateHouseBank(spinCost, prizeCost) {
+                this.houseProfit += spinCost;
+                this.houseProfit -= prizeCost;
+                localStorage.setItem('duck_house_profit', this.houseProfit);
+            }
+
+            determineOutcome() {
+                if (this.houseProfit >= 80 && !this.jackpotGiven) {
+                    localStorage.setItem('duck_jackpot_given', 'true');
+                    this.jackpotGiven = true;
+                    return 4; // 100 UAH
+                }
+                const weights = [40, 20, 15, 20, 0, 5]; 
+                const totalWeight = weights.reduce((a, b) => a + b, 0);
+                let random = Math.random() * totalWeight;
+                for (let i = 0; i < weights.length; i++) {
+                    if (random < weights[i]) return i;
+                    random -= weights[i];
+                }
+                return 0;
+            }
+
+            init() {
+                this.updateBalanceUI();
+                let loaded = 0;
+                const onAssetLoad = () => { loaded++; if(loaded === 2) this.drawWheel(); };
+                this.images.star.onload = onAssetLoad;
+                this.images.crown.onload = onAssetLoad;
+                setTimeout(() => this.drawWheel(), 500);
+
+                document.getElementById('spinBtn').addEventListener('click', () => this.spin());
+                document.getElementById('collectBtn').addEventListener('click', () => this.collectAndSync());
+            }
+
+            updateBalanceUI() {
+                document.getElementById('balanceText').innerText = `${this.currentBalance} ₴`;
+            }
+
+            drawWheel() {
+                const ctx = this.ctx;
+                const arc = (2 * Math.PI) / SECTORS.length;
+                ctx.clearRect(0, 0, this.size, this.size);
+                
+                ctx.save();
+                ctx.translate(this.center, this.center);
+                ctx.rotate(this.currentAngle * Math.PI / 180);
+
+                SECTORS.forEach((sector, i) => {
+                    const startAngle = i * arc;
+                    const endAngle = startAngle + arc;
+                    ctx.beginPath();
+                    ctx.moveTo(0, 0);
+                    ctx.arc(0, 0, this.radius, startAngle, endAngle);
+                    ctx.closePath();
+                    ctx.fillStyle = sector.bg;
+                    ctx.fill();
+                    ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 6; ctx.stroke();
+
+                    ctx.save();
+                    const midAngle = startAngle + arc / 2;
+                    ctx.rotate(midAngle);
+                    ctx.translate(this.radius * 0.65, 0);
+                    ctx.textAlign = "center";
+                    ctx.textBaseline = "middle";
+
+                    if (sector.type === 'stars') {
+                        ctx.drawImage(this.images.star, -35, -35, 70, 70);
+                        ctx.fillStyle = "#fff";
+                        ctx.font = "900 32px 'Montserrat'";
+                        ctx.shadowColor="rgba(0,0,0,1)"; ctx.shadowBlur=4;
+                        ctx.fillText(sector.val, 0, 0);
+                    } else if (sector.type === 'prem') {
+                        ctx.drawImage(this.images.crown, -40, -40, 80, 80);
+                        ctx.fillStyle = "#000";
+                        ctx.font = "900 18px 'Montserrat'";
+                        ctx.fillText("PREM 3M", 0, 50);
+                    } else {
+                        ctx.fillStyle = sector.txt;
+                        ctx.shadowColor="rgba(0,0,0,1)"; ctx.shadowBlur=4;
+                        ctx.font = "900 40px 'Montserrat'";
+                        ctx.fillText(sector.val, 0, -10);
+                        ctx.font = "700 20px 'Montserrat'";
+                        ctx.fillText("UAH", 0, 25);
+                    }
+                    ctx.restore();
+                });
+                ctx.restore(); 
+                
+                const grad = ctx.createRadialGradient(this.center, this.center, 10, this.center, this.center, 70);
+                grad.addColorStop(0, '#F1D483'); grad.addColorStop(0.6, '#C5A059'); grad.addColorStop(1, '#8E6E26');
+                ctx.beginPath();
+                ctx.arc(this.center, this.center, 70, 0, Math.PI*2);
+                ctx.fillStyle = grad; ctx.fill();
+                ctx.strokeStyle = "#FFF"; ctx.lineWidth = 4; ctx.stroke();
+            }
+
+            spin() {
+                if (this.isSpinning) return;
+                if (this.currentBalance < SPIN_COST) {
+                    tg.showAlert("Недостатньо коштів! Поповніть баланс через Профіль.");
+                    return;
+                }
+                
+                // 1. Списання грошей
+                this.currentBalance -= SPIN_COST;
+                this.session.updateDiff(-SPIN_COST); // Запам'ятовуємо збиток
+                this.updateBalanceUI();
+                
+                this.isSpinning = true;
+                tg.HapticFeedback.impactOccurred('medium');
+
+                const winningIndex = this.determineOutcome();
+                this.lastResult = SECTORS[winningIndex];
+
+                this.updateHouseBank(SPIN_COST, this.lastResult.real_cost);
+
+                const sectorSize = 360 / SECTORS.length;
+                const offset = (Math.random() * (sectorSize - 10)) - (sectorSize/2 - 5); 
+                const baseTarget = (360 - (winningIndex * sectorSize)); 
+                const spins = 5 * 360;
+                const finalDegree = this.currentAngle + spins + (baseTarget - (this.currentAngle % 360)) + offset;
+                const duration = 5000; 
+                const start = performance.now();
+                const startAngle = this.currentAngle;
+
+                const animate = (time) => {
+                    const p = Math.min((time - start) / duration, 1);
+                    const ease = 1 - Math.pow(1 - p, 5);
+                    this.currentAngle = startAngle + ((finalDegree - startAngle) * ease);
+                    this.drawWheel();
+                    if (p < 1) requestAnimationFrame(animate);
+                    else this.finishSpin();
+                };
+                requestAnimationFrame(animate);
+            }
+
+            finishSpin() {
+                this.isSpinning = false;
+                tg.HapticFeedback.notificationOccurred('success');
+                const modal = document.getElementById('winModal');
+                const content = document.getElementById('winContent');
+                content.innerHTML = '';
+                
+                // 2. Нарахування виграшу
+                if (this.lastResult.type === 'uah') {
+                    this.currentBalance += this.lastResult.val;
+                    this.session.updateDiff(this.lastResult.val); // Запам'ятовуємо виграш
+                    this.updateBalanceUI();
+                    content.innerHTML = `<span class="win-val">${this.lastResult.val} ₴</span>`;
+                } else {
+                    const img = this.lastResult.type === 'stars' ? this.images.star.src : this.images.crown.src;
+                    content.innerHTML = `<img src="${img}" class="win-img"><span class="win-val">${this.lastResult.label}</span>`;
+                }
+                modal.classList.add('visible');
+            }
+
+            collectAndSync() {
+                // Закриваємо модалку
+                document.getElementById('winModal').classList.remove('visible');
+                
+                // Відправляємо боту поточний результат, щоб синхронізувати базу
+                const diff = this.session.getDiff();
+                if (diff !== 0) {
+                    const payload = { 
+                        id: 'spin_result', 
+                        type: 'uah',
+                        val: diff, 
+                        label: 'Session Sync'
+                    };
+                    
+                    // Відправляємо дані, але НЕ закриваємо додаток (сподіваємось, що Telegram не закриє, 
+                    // але зазвичай sendData закриває. Якщо закриє - не страшно, дані збережені).
+                    tg.sendData(JSON.stringify(payload));
+                    
+                    // Після відправки очищаємо різницю, бо вона вже в базі
+                    this.session.clear();
+                }
+            }
+        }
+
+        window.onload = () => { new Game(); };
+    </script>
+</body>
+</html>
